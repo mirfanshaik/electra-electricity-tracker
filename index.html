@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electra — Electricity Bill Calculator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for LCD numerals -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #060911;
+            background-image: 
+                linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+                radial-gradient(circle at 50% 45%, #131c31 0%, #060911 85%);
+            background-size: 40px 40px, 40px 40px, 100% 100%;
+            overflow-x: hidden;
+            perspective: 1200px;
+        }
+        /* Ambient drifting background orbs */
+        .ambient-orb {
+            position: fixed;
+            border-radius: 9999px;
+            filter: blur(85px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .orb-amber {
+            width: 340px;
+            height: 340px;
+            background: rgba(245, 158, 11, 0.16);
+            top: 10%;
+            left: 18%;
+            animation: orbDriftOne 14s ease-in-out infinite alternate;
+        }
+        .orb-slate {
+            width: 380px;
+            height: 380px;
+            background: rgba(56, 189, 248, 0.10);
+            bottom: 8%;
+            right: 16%;
+            animation: orbDriftTwo 18s ease-in-out infinite alternate;
+        }
+        @keyframes orbDriftOne {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(45px, 35px) scale(1.12); }
+        }
+        @keyframes orbDriftTwo {
+            0% { transform: translate(0, 0) scale(1.05); }
+            100% { transform: translate(-40px, -30px) scale(0.95); }
+        }
+        /* Continuous gentle floating wrapper */
+        .float-wrapper {
+            position: relative;
+            z-index: 10;
+            animation: gentleFloat 5.5s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .lcd-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Handheld calculator matte chassis depth with 3D tilt support */
+        .calc-chassis {
+            position: relative;
+            background: linear-gradient(155deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%);
+            backdrop-filter: blur(16px);
+            box-shadow: 
+                0 34px 68px -15px rgba(0, 0, 0, 0.85),
+                0 0 45px -10px rgba(245, 158, 11, 0.22),
+                inset 0 1px 1px rgba(255, 255, 255, 0.16),
+                0 8px 0 #020617;
+            transform-style: preserve-3d;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+            animation: chassisEntrance 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes chassisEntrance {
+            0% {
+                opacity: 0;
+                transform: translateY(36px) rotateX(8deg) scale(0.92);
+                filter: blur(4px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) rotateX(0deg) scale(1);
+                filter: blur(0);
+            }
+        }
+        /* Staggered inner elements reveal */
+        .stagger-1 { animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards; }
+        .stagger-2 { animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.18s backwards; }
+        .stagger-3 { animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.26s backwards; }
+        .stagger-4 { animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.34s backwards; }
+        @keyframes fadeSlideUp {
+            0% { opacity: 0; transform: translateY(14px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        /* Retro greenish-gray backlit LCD screen with subtle glass reflection */
+        .lcd-screen {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(180deg, #b8c9b0 0%, #c8d6c1 100%);
+            box-shadow: 
+                inset 0 3px 10px rgba(15, 23, 42, 0.5),
+                inset 0 -1px 2px rgba(255, 255, 255, 0.4);
+            transition: filter 0.3s ease, box-shadow 0.3s ease;
+        }
+        .lcd-screen::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(115deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.04) 42%, transparent 43%);
+            pointer-events: none;
+        }
+        /* LCD Backlight pulse on calculation */
+        .lcd-pulse {
+            animation: lcdBacklightPulse 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes lcdBacklightPulse {
+            0% {
+                filter: brightness(1.22) contrast(1.06);
+                box-shadow: 
+                    inset 0 3px 8px rgba(15, 23, 42, 0.3),
+                    0 0 24px rgba(167, 243, 208, 0.65);
+            }
+            100% {
+                filter: brightness(1) contrast(1);
+                box-shadow: 
+                    inset 0 3px 10px rgba(15, 23, 42, 0.5),
+                    inset 0 -1px 2px rgba(255, 255, 255, 0.4);
+            }
+        }
+        /* Horizontal shake animation for validation errors */
+        .lcd-shake {
+            animation: lcdErrorShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+        @keyframes lcdErrorShake {
+            10%, 90% { transform: translateX(-2px); }
+            20%, 80% { transform: translateX(4px); }
+            30%, 50%, 70% { transform: translateX(-6px); }
+            40%, 60% { transform: translateX(6px); }
+        }
+        /* Tactile 3D calculator buttons with spring recoil & ripple burst */
+        .key-btn {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, background-color 0.15s ease, filter 0.12s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .key-btn:hover {
+            transform: translateY(-1px);
+        }
+        .key-ripple {
+            position: absolute;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 70%);
+            transform: scale(0);
+            animation: rippleBurst 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+        @keyframes rippleBurst {
+            to {
+                transform: scale(2.8);
+                opacity: 0;
+            }
+        }
+        .key-num {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            box-shadow: 0 4px 0 #090d16, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+        .key-num:hover {
+            background: linear-gradient(180deg, #3e4f66 0%, #263449 100%);
+        }
+        .key-num:active, .key-num.key-pressed {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #090d16;
+            filter: brightness(1.18);
+        }
+
+        .key-func {
+            background: linear-gradient(180deg, #475569 0%, #334155 100%);
+            box-shadow: 0 4px 0 #0f172a, inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        .key-func:hover {
+            background: linear-gradient(180deg, #56667e 0%, #3e4f66 100%);
+        }
+        .key-func:active, .key-func.key-pressed {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0f172a;
+            filter: brightness(1.18);
+        }
+
+        .key-clear {
+            background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+            box-shadow: 0 4px 0 #4c0519, inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .key-clear:hover {
+            background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+        }
+        .key-clear:active, .key-clear.key-pressed {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #4c0519;
+            filter: brightness(1.15);
+        }
+
+        .key-equal {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 0 #78350f, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+        .key-equal:hover {
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+        }
+        .key-equal:active, .key-equal.key-pressed {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #78350f;
+            filter: brightness(1.12);
+        }
+
+        /* Active input field glow with smooth spring slide */
+        .field-active {
+            border-color: #f59e0b !important;
+            background-color: rgba(30, 41, 59, 1) !important;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25), 0 8px 20px -6px rgba(245, 158, 11, 0.25);
+            transform: translateX(4px) scale(1.01);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Ambient Drifting Background Glows -->
+    <div class="ambient-orb orb-amber" aria-hidden="true"></div>
+    <div class="ambient-orb orb-slate" aria-hidden="true"></div>
+
+    <!-- Floating Levitation Wrapper -->
+    <div class="float-wrapper w-full max-w-[380px]">
+        <!-- Handheld Pocket Calculator Chassis -->
+        <main id="calc-chassis" class="calc-chassis w-full rounded-[2.25rem] p-5 sm:p-6 border border-slate-700/90">
+        
+            <!-- Top Hardware Branding & Solar Panel -->
+            <header class="stagger-1 flex items-center justify-between mb-4 px-1">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <h1 class="text-white font-extrabold tracking-widest text-sm uppercase">ELECTRA</h1>
+                        <span class="text-[9px] font-bold bg-slate-700/80 text-amber-300 px-1.5 py-0.5 rounded tracking-wider">E-100</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 font-medium tracking-wider uppercase mt-0.5">Electric Bill Calculator</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <!-- Satisfying Sound Toggle Button -->
+                    <button type="button" id="sound-toggle" onclick="toggleSound()" title="Toggle Key Sound Effects"
+                        class="w-7 h-6 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600/80 flex items-center justify-center text-amber-400 transition-colors">
+                        <svg id="icon-sound-on" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                        </svg>
+                        <svg id="icon-sound-off" class="w-3.5 h-3.5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                        </svg>
+                    </button>
+                    <!-- Decorative Solar Cell Strip -->
+                    <div class="w-20 h-6 bg-[#2a1a12] rounded-md border border-slate-600/80 grid grid-cols-4 divide-x divide-amber-900/60 overflow-hidden shadow-inner" aria-hidden="true">
+                        <div></div>
+                        <div></div>
+                        <div></div>
+                        <div></div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Retro Monochrome LCD Screen -->
+            <section id="lcd-screen" class="stagger-2 lcd-screen rounded-2xl p-4 mb-5 border-[4px] border-slate-950 text-slate-900" aria-live="polite">
+                <!-- Top LCD Status Line -->
+                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-800/80 border-b border-slate-900/20 pb-1.5 mb-2.5">
+                    <span id="lcd-status" class="lcd-font">OK • READY</span>
+                    <span id="lcd-active-indicator" class="lcd-font text-[10px] bg-slate-900/10 px-1.5 py-0.5 rounded">IN: PREV</span>
+                </div>
+
+                <!-- LCD Error View (Shown on validation failure) -->
+                <div id="lcd-error-box" class="hidden py-3.5 text-center">
+                    <p id="lcd-error-text" class="lcd-font text-sm font-extrabold text-rose-950 tracking-tight uppercase">
+                        ERR: CURRENT &lt; PREV
+                    </p>
+                    <p class="lcd-font text-[10px] text-slate-800 mt-1">CHECK METER VALUES &amp; PRESS =</p>
+                </div>
+
+                <!-- LCD Calculation Output View -->
+                <div id="lcd-output-box" class="space-y-2">
+                    <!-- Output 1: Units Consumed -->
+                    <div class="flex items-baseline justify-between">
+                        <span class="text-xs font-bold text-slate-800 uppercase tracking-tight">Units Consumed</span>
+                        <span id="out-units" class="lcd-font text-base sm:text-lg font-extrabold text-slate-950">0 kWh</span>
+                    </div>
+                    <!-- Output 2: Estimated Bill -->
+                    <div class="flex items-baseline justify-between pt-1.5 border-t border-slate-900/15">
+                        <span class="text-xs font-bold text-slate-800 uppercase tracking-tight">Estimated Bill</span>
+                        <span id="out-bill" class="lcd-font text-2xl sm:text-[28px] leading-none font-extrabold text-slate-950">₹0.00</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Three Clickable Meter & Tariff Inputs -->
+            <section class="stagger-3 space-y-2.5 mb-5" aria-label="Meter and Tariff Inputs">
+                <!-- Field 1: Previous Meter Reading -->
+                <div id="wrap-prev" onclick="selectField('prev')"
+                    class="field-active cursor-pointer bg-slate-800/75 rounded-xl px-3.5 py-2 border-2 border-slate-700 transition-all duration-200 flex items-center justify-between gap-2">
+                    <label for="input-prev" class="text-xs font-semibold text-slate-300 cursor-pointer select-none">
+                        Prev Reading <span class="text-slate-500 font-normal">(kWh)</span>
+                    </label>
+                    <input type="text" inputmode="decimal" id="input-prev" value="1250" autocomplete="off"
+                        onfocus="selectField('prev')"
+                        oninput="sanitizeInput(this)"
+                        onkeydown="handleFieldKeydown(event)"
+                        class="lcd-font w-32 bg-transparent text-right text-white font-bold text-base focus:outline-none">
+                </div>
+
+                <!-- Field 2: Current Meter Reading -->
+                <div id="wrap-curr" onclick="selectField('curr')"
+                    class="cursor-pointer bg-slate-800/75 rounded-xl px-3.5 py-2 border-2 border-slate-700 transition-all duration-200 flex items-center justify-between gap-2">
+                    <label for="input-curr" class="text-xs font-semibold text-slate-300 cursor-pointer select-none">
+                        Curr Reading <span class="text-slate-500 font-normal">(kWh)</span>
+                    </label>
+                    <input type="text" inputmode="decimal" id="input-curr" value="1430" autocomplete="off"
+                        onfocus="selectField('curr')"
+                        oninput="sanitizeInput(this)"
+                        onkeydown="handleFieldKeydown(event)"
+                        class="lcd-font w-32 bg-transparent text-right text-white font-bold text-base focus:outline-none">
+                </div>
+
+                <!-- Field 3: Rate per Unit -->
+                <div id="wrap-rate" onclick="selectField('rate')"
+                    class="cursor-pointer bg-slate-800/75 rounded-xl px-3.5 py-2 border-2 border-slate-700 transition-all duration-200 flex items-center justify-between gap-2">
+                    <label for="input-rate" class="text-xs font-semibold text-slate-300 cursor-pointer select-none">
+                        Rate / Unit <span class="text-slate-500 font-normal">(₹)</span>
+                    </label>
+                    <input type="text" inputmode="decimal" id="input-rate" value="6" autocomplete="off"
+                        onfocus="selectField('rate')"
+                        oninput="sanitizeInput(this)"
+                        onkeydown="handleFieldKeydown(event)"
+                        class="lcd-font w-32 bg-transparent text-right text-white font-bold text-base focus:outline-none">
+                </div>
+            </section>
+
+            <!-- Tactile Pocket Calculator Keypad -->
+            <section class="stagger-4 grid grid-cols-4 gap-2.5" aria-label="Calculator Keypad">
+                <!-- Row 1 -->
+                <button type="button" data-key="7" onclick="pressDigit('7')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">7</button>
+                <button type="button" data-key="8" onclick="pressDigit('8')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">8</button>
+                <button type="button" data-key="9" onclick="pressDigit('9')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">9</button>
+                <button type="button" data-key="Backspace" onclick="pressDelete()" class="key-btn key-func text-amber-300 font-bold text-xs tracking-wider uppercase py-3 rounded-xl" title="Backspace / Delete">DEL</button>
+
+                <!-- Row 2 -->
+                <button type="button" data-key="4" onclick="pressDigit('4')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">4</button>
+                <button type="button" data-key="5" onclick="pressDigit('5')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">5</button>
+                <button type="button" data-key="6" onclick="pressDigit('6')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">6</button>
+                <button type="button" data-key="Escape" onclick="pressClearAll()" class="key-btn key-clear text-white font-bold text-xs tracking-wider uppercase py-3 rounded-xl" title="All Clear">AC</button>
+
+                <!-- Row 3 -->
+                <button type="button" data-key="1" onclick="pressDigit('1')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">1</button>
+                <button type="button" data-key="2" onclick="pressDigit('2')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">2</button>
+                <button type="button" data-key="3" onclick="pressDigit('3')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">3</button>
+                <button type="button" data-key="Tab" onclick="nextField()" class="key-btn key-func text-slate-100 font-bold text-xs tracking-wider uppercase py-3 rounded-xl" title="Switch to Next Input Field">NEXT ▾</button>
+
+                <!-- Row 4 -->
+                <button type="button" data-key="0" onclick="pressDigit('0')" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">0</button>
+                <button type="button" data-key="." onclick="pressDecimal()" class="key-btn key-num text-white lcd-font font-bold text-lg py-3 rounded-xl">.</button>
+                <button type="button" data-key="Enter" onclick="calculateBill()" class="key-btn key-equal col-span-2 text-slate-950 lcd-font font-extrabold text-xl py-3 rounded-xl" title="Calculate Bill (=)">=</button>
+            </section>
+
+            <!-- Prototype Disclaimer Footer -->
+            <footer class="mt-4 pt-3 border-t border-slate-800/90 text-center">
+                <span class="inline-block text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 mb-1">
+                    Simple Prototype v1.0
+                </span>
+                <p class="text-[11px] text-slate-400 leading-snug">
+                    Note: This is a simple prototype. New features and enhanced design will be added later.
+                </p>
+            </footer>
+
+        </main>
+    </div>
+
+    <script>
+        // Ordered list of input field keys for cycling with "NEXT"
+        const FIELD_ORDER = ['prev', 'curr', 'rate'];
+        const FIELD_LABELS = {
+            prev: 'IN: PREV',
+            curr: 'IN: CURR',
+            rate: 'IN: RATE'
+        };
+
+        let activeFieldKey = 'prev';
+        let currentDisplayedUnits = 0;
+        let currentDisplayedBill = 0;
+        let countAnimationFrame = null;
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        /**
+         * Lazily initializes Web Audio API context on first user interaction.
+         */
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        /**
+         * Toggles synthesized mechanical sound effects on or off.
+         */
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+            if (soundEnabled) {
+                playKeySound('nav');
+            }
+        }
+
+        /**
+         * Synthesizes tactile mechanical key-switch clicks, chimes, and alerts.
+         */
+        function playKeySound(type = 'digit') {
+            if (!soundEnabled) return;
+            const ctx = getAudioContext();
+            if (!ctx) return;
+
+            const now = ctx.currentTime;
+
+            if (type === 'digit') {
+                const jitter = 0.96 + Math.random() * 0.08;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(340 * jitter, now);
+                osc.frequency.exponentialRampToValueAtTime(85, now + 0.032);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.036);
+
+                const snapOsc = ctx.createOscillator();
+                const snapGain = ctx.createGain();
+                snapOsc.type = 'sine';
+                snapOsc.frequency.setValueAtTime(1450 * jitter, now);
+                snapOsc.frequency.exponentialRampToValueAtTime(420, now + 0.014);
+                snapGain.gain.setValueAtTime(0.06, now);
+                snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
+                snapOsc.connect(snapGain);
+                snapGain.connect(ctx.destination);
+                snapOsc.start(now);
+                snapOsc.stop(now + 0.016);
+
+            } else if (type === 'func' || type === 'nav') {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(type === 'nav' ? 420 : 260, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.045);
+                gain.gain.setValueAtTime(0.13, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+
+            } else if (type === 'clear') {
+                [380, 220].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    const start = now + idx * 0.045;
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.7, start + 0.045);
+                    gain.gain.setValueAtTime(0.11, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.05);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.052);
+                });
+
+            } else if (type === 'equal') {
+                [587.33, 880].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    const start = now + idx * 0.055;
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.12, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.23);
+                });
+
+            } else if (type === 'error') {
+                [160, 130].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    const start = now + idx * 0.08;
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.08, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.075);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.08);
+                });
+            }
+        }
+
+        /**
+         * Triggers a physical key depression animation and radial light ripple on the button.
+         */
+        function animateKeyPress(keyIdentifier) {
+            const btn = document.querySelector(`[data-key="${keyIdentifier}"]`);
+            if (!btn) return;
+            btn.classList.remove('key-pressed');
+            void btn.offsetWidth;
+            btn.classList.add('key-pressed');
+
+            const ripple = document.createElement('span');
+            const size = Math.max(btn.offsetWidth, btn.offsetHeight);
+            ripple.style.width = ripple.style.height = `${size}px`;
+            ripple.style.left = `${(btn.offsetWidth - size) / 2}px`;
+            ripple.style.top = `${(btn.offsetHeight - size) / 2}px`;
+            ripple.className = 'key-ripple';
+            btn.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 460);
+
+            setTimeout(() => {
+                btn.classList.remove('key-pressed');
+            }, 130);
+        }
+
+        /**
+         * Subtle 3D interactive tilt parallax following pointer movement on desktop.
+         */
+        function initChassisTilt() {
+            const chassis = document.getElementById('calc-chassis');
+            if (!chassis || window.matchMedia('(pointer: coarse)').matches) return;
+
+            document.addEventListener('mousemove', (e) => {
+                const rect = chassis.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const percentX = Math.max(-1, Math.min(1, (e.clientX - centerX) / (window.innerWidth / 2)));
+                const percentY = Math.max(-1, Math.min(1, (e.clientY - centerY) / (window.innerHeight / 2)));
+
+                const rotateY = percentX * 5.5;
+                const rotateX = -percentY * 5.5;
+                chassis.style.transform = `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
+            });
+
+            document.addEventListener('mouseleave', () => {
+                chassis.style.transform = 'rotateX(0deg) rotateY(0deg)';
+            });
+        }
+
+        /**
+         * Triggers a brief CSS animation class on the LCD screen.
+         */
+        function triggerLcdAnimation(animClass) {
+            const lcd = document.getElementById('lcd-screen');
+            lcd.classList.remove('lcd-pulse', 'lcd-shake');
+            void lcd.offsetWidth;
+            lcd.classList.add(animClass);
+        }
+
+        /**
+         * Highlights the active input wrapper and updates the LCD indicator.
+         */
+        function selectField(key) {
+            activeFieldKey = key;
+
+            FIELD_ORDER.forEach((k) => {
+                const wrap = document.getElementById(`wrap-${k}`);
+                if (k === key) {
+                    wrap.classList.add('field-active');
+                } else {
+                    wrap.classList.remove('field-active');
+                }
+            });
+
+            document.getElementById('lcd-active-indicator').textContent = FIELD_LABELS[key];
+
+            const inputEl = document.getElementById(`input-${key}`);
+            if (document.activeElement !== inputEl) {
+                inputEl.focus();
+            }
+        }
+
+        /**
+         * Sanitizes direct keyboard typing so only valid positive decimals remain.
+         */
+        function sanitizeInput(inputEl) {
+            let val = inputEl.value.replace(/[^0-9.]/g, '');
+            const parts = val.split('.');
+            if (parts.length > 2) {
+                val = parts[0] + '.' + parts.slice(1).join('');
+            }
+            inputEl.value = val;
+        }
+
+        /**
+         * Appends a digit (0-9) to the currently selected input field.
+         */
+        function pressDigit(digit) {
+            animateKeyPress(digit);
+            playKeySound('digit');
+            const inputEl = document.getElementById(`input-${activeFieldKey}`);
+            if (inputEl.value === '0') {
+                inputEl.value = digit;
+            } else {
+                inputEl.value += digit;
+            }
+            inputEl.focus();
+        }
+
+        /**
+         * Appends a single decimal point to the currently selected input field.
+         */
+        function pressDecimal() {
+            animateKeyPress('.');
+            playKeySound('digit');
+            const inputEl = document.getElementById(`input-${activeFieldKey}`);
+            if (!inputEl.value.includes('.')) {
+                inputEl.value = inputEl.value === '' ? '0.' : inputEl.value + '.';
+            }
+            inputEl.focus();
+        }
+
+        /**
+         * Deletes the last character from the currently selected input field.
+         */
+        function pressDelete() {
+            animateKeyPress('Backspace');
+            playKeySound('func');
+            const inputEl = document.getElementById(`input-${activeFieldKey}`);
+            inputEl.value = inputEl.value.slice(0, -1);
+            inputEl.focus();
+        }
+
+        /**
+         * Clears all inputs (resets rate to default 6) and resets the LCD display.
+         */
+        function pressClearAll() {
+            animateKeyPress('Escape');
+            playKeySound('clear');
+            document.getElementById('input-prev').value = '';
+            document.getElementById('input-curr').value = '';
+            document.getElementById('input-rate').value = '6';
+            selectField('prev');
+            showOutput(0, 0, 'CLEARED • READY');
+        }
+
+        /**
+         * Cycles focus to the next input field (Prev -> Curr -> Rate).
+         */
+        function nextField() {
+            animateKeyPress('Tab');
+            playKeySound('nav');
+            const currentIndex = FIELD_ORDER.indexOf(activeFieldKey);
+            const nextIndex = (currentIndex + 1) % FIELD_ORDER.length;
+            selectField(FIELD_ORDER[nextIndex]);
+        }
+
+        /**
+         * Handles Enter key (calculates), Escape key (clears), and physical key button animations.
+         */
+        function handleFieldKeydown(event) {
+            if (event.key === 'Enter' || event.key === '=') {
+                event.preventDefault();
+                animateKeyPress('Enter');
+                calculateBill();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                animateKeyPress('Escape');
+                pressClearAll();
+            } else if (event.key === 'Tab') {
+                event.preventDefault();
+                animateKeyPress('Tab');
+                nextField();
+            } else if (/^[0-9.]$/.test(event.key)) {
+                animateKeyPress(event.key);
+                playKeySound('digit');
+            } else if (event.key === 'Backspace') {
+                animateKeyPress('Backspace');
+                playKeySound('func');
+            }
+        }
+
+        /**
+         * Validates inputs and computes Units Consumed & Estimated Bill.
+         */
+        function calculateBill(silent = false) {
+            const prevRaw = document.getElementById('input-prev').value.trim();
+            const currRaw = document.getElementById('input-curr').value.trim();
+            const rateRaw = document.getElementById('input-rate').value.trim();
+
+            if (prevRaw === '' || currRaw === '' || rateRaw === '') {
+                if (!silent) playKeySound('error');
+                showError('ERR: BLANK INPUT');
+                return;
+            }
+
+            const prev = Number(prevRaw);
+            const curr = Number(currRaw);
+            const rate = Number(rateRaw);
+
+            if (!Number.isFinite(prev) || !Number.isFinite(curr) || !Number.isFinite(rate)) {
+                if (!silent) playKeySound('error');
+                showError('ERR: INVALID NUMBER');
+                return;
+            }
+            if (prev < 0 || curr < 0 || rate < 0) {
+                if (!silent) playKeySound('error');
+                showError('ERR: NEGATIVE VALUE');
+                return;
+            }
+
+            if (curr < prev) {
+                if (!silent) playKeySound('error');
+                showError('ERR: CURRENT < PREV');
+                return;
+            }
+
+            const unitsConsumed = curr - prev;
+            const estimatedBill = unitsConsumed * rate;
+
+            if (!silent) playKeySound('equal');
+            showOutput(unitsConsumed, estimatedBill, 'CALC • OK');
+        }
+
+        /**
+         * Displays an error message directly on the LCD screen with shake feedback.
+         */
+        function showError(message) {
+            if (countAnimationFrame) {
+                cancelAnimationFrame(countAnimationFrame);
+            }
+            document.getElementById('lcd-status').textContent = 'INPUT ERROR';
+            document.getElementById('lcd-error-text').textContent = message;
+            document.getElementById('lcd-output-box').classList.add('hidden');
+            document.getElementById('lcd-error-box').classList.remove('hidden');
+            triggerLcdAnimation('lcd-shake');
+        }
+
+        /**
+         * Smoothly animates the LCD numerals counting up/down to the calculated result.
+         */
+        function showOutput(targetUnits, targetBill, statusText) {
+            document.getElementById('lcd-status').textContent = statusText;
+            document.getElementById('lcd-error-box').classList.add('hidden');
+            document.getElementById('lcd-output-box').classList.remove('hidden');
+            triggerLcdAnimation('lcd-pulse');
+
+            if (countAnimationFrame) {
+                cancelAnimationFrame(countAnimationFrame);
+            }
+
+            const startUnits = currentDisplayedUnits;
+            const startBill = currentDisplayedBill;
+            const duration = 360;
+            const startTime = performance.now();
+
+            const unitsEl = document.getElementById('out-units');
+            const billEl = document.getElementById('out-bill');
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 3);
+
+                const valUnits = startUnits + (targetUnits - startUnits) * ease;
+                const valBill = startBill + (targetBill - startBill) * ease;
+
+                unitsEl.textContent = `${valUnits.toLocaleString('en-IN', {
+                    maximumFractionDigits: 2
+                })} kWh`;
+
+                billEl.textContent = `₹${valBill.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                })}`;
+
+                if (progress < 1) {
+                    countAnimationFrame = requestAnimationFrame(step);
+                } else {
+                    currentDisplayedUnits = targetUnits;
+                    currentDisplayedBill = targetBill;
+                }
+            }
+
+            countAnimationFrame = requestAnimationFrame(step);
+        }
+
+        // Run initial calculation on load with pre-filled values (1250, 1430, 6)
+        window.addEventListener('DOMContentLoaded', () => {
+            initChassisTilt();
+            calculateBill(true);
+            selectField('prev');
+        });
+    </script>
+</body>
+</html>
